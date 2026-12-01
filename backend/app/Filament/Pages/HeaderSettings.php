@@ -12,6 +12,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Storage;
 
 class HeaderSettings extends Page implements HasForms
 {
@@ -45,7 +46,9 @@ class HeaderSettings extends Page implements HasForms
         'header_show_social' => [true, 'boolean'],
         'header_cta_enabled' => [false, 'boolean'],
         'header_cta_text' => ['', 'text'],
+        'header_cta_action' => ['link', 'text'],
         'header_cta_url' => ['', 'text'],
+        'header_cta_file' => ['', 'text'],
         'header_cta_new_tab' => [false, 'boolean'],
     ];
 
@@ -127,15 +130,38 @@ class HeaderSettings extends Page implements HasForms
                             ->maxLength(40)
                             ->required(fn (Get $get): bool => (bool) $get('header_cta_enabled'))
                             ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled')),
+                        Forms\Components\Radio::make('header_cta_action')
+                            ->label('When clicked')
+                            ->options([
+                                'link' => 'Open a link',
+                                'download' => 'Download a file (for example a membership form)',
+                            ])
+                            ->default('link')
+                            ->live()
+                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled')),
                         Forms\Components\TextInput::make('header_cta_url')
                             ->label('Button link')
                             ->maxLength(255)
                             ->placeholder('/contact or https://...')
-                            ->required(fn (Get $get): bool => (bool) $get('header_cta_enabled'))
-                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled')),
+                            ->required(fn (Get $get): bool => (bool) $get('header_cta_enabled') && $get('header_cta_action') !== 'download')
+                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled') && $get('header_cta_action') !== 'download'),
+                        Forms\Components\FileUpload::make('header_cta_file')
+                            ->label('File to download')
+                            ->helperText('PDF or Word document, up to 10MB.')
+                            ->disk('public')
+                            ->directory('downloads')
+                            ->acceptedFileTypes([
+                                'application/pdf',
+                                'application/msword',
+                                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                            ])
+                            ->maxSize(10240)
+                            ->downloadable()
+                            ->required(fn (Get $get): bool => (bool) $get('header_cta_enabled') && $get('header_cta_action') === 'download')
+                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled') && $get('header_cta_action') === 'download'),
                         Forms\Components\Toggle::make('header_cta_new_tab')
                             ->label('Open in a new tab')
-                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled')),
+                            ->visible(fn (Get $get): bool => (bool) $get('header_cta_enabled') && $get('header_cta_action') !== 'download'),
                     ]),
             ])
             ->statePath('data');
@@ -154,6 +180,12 @@ class HeaderSettings extends Page implements HasForms
     {
         $data = $this->form->getState();
         $saved = Setting::where('group', self::GROUP)->pluck('value', 'key');
+
+        // Remove a form that has been replaced, so it can't still be reached on the server
+        $oldFile = $saved['header_cta_file'] ?? '';
+        if (array_key_exists('header_cta_file', $data) && filled($oldFile) && $oldFile !== $data['header_cta_file']) {
+            Storage::disk('public')->delete($oldFile);
+        }
 
         foreach (self::DEFAULTS as $key => [$default, $type]) {
             // Fields hidden while the button is off keep their last saved value

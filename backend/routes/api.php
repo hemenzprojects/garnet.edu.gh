@@ -66,6 +66,7 @@ Route::prefix('v1')->group(function () {
 
     // Header
     Route::get('/header', [HeaderController::class, 'index']);
+    Route::get('/header/download', [HeaderController::class, 'download']);
 
     // Footer
     Route::get('/footer', [FooterController::class, 'index']);

@@ -194,7 +194,7 @@ import type { Menu } from '~/composables/useMenu'
 interface HeaderConfig {
   layout: 'classic' | 'info_bar' | 'top_bar'
   sticky: boolean
-  cta: { text: string; url: string; new_tab: boolean } | null
+  cta: { text: string; url: string; new_tab: boolean; download?: boolean } | null
   phone: string | null
   email: string | null
   social: { platform: string; label: string; icon: string; url: string }[]
@@ -233,12 +233,16 @@ const icons = {
 // Call-to-action button
 const ctaIsExternal = computed(() => {
   const cta = header.value.cta
-  return !!cta && (cta.new_tab || /^(https?:|mailto:|tel:)/.test(cta.url))
+  return !!cta && (cta.new_tab || cta.download || /^(https?:|mailto:|tel:)/.test(cta.url))
 })
 const ctaComponent = computed(() => (ctaIsExternal.value ? 'a' : resolveComponent('NuxtLink')))
 const ctaProps = computed(() => {
   const cta = header.value.cta
   if (!cta) return {}
+  // A file to download, such as a membership form; the backend sends it as an attachment
+  if (cta.download) {
+    return { href: `${config.public.apiBase}${cta.url}`, download: '' }
+  }
   return ctaIsExternal.value
     ? { href: cta.url, target: cta.new_tab ? '_blank' : undefined, rel: cta.new_tab ? 'noopener noreferrer' : undefined }
     : { to: cta.url }

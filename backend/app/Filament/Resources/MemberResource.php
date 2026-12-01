@@ -44,6 +44,7 @@ class MemberResource extends Resource
                             ])
                             ->native(false),
                         Forms\Components\Textarea::make('description')
+                            ->helperText('A short summary of the institution. The first few lines appear on its card on the members page; the full text shows when the card is opened.')
                             ->rows(3)
                             ->columnSpanFull(),
                     ])

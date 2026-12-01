@@ -26,22 +26,9 @@
           <SwiperSlide v-for="member in data.items" :key="member.id">
             <button
               @click="openModal(member)"
-              class="block bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 p-6 h-full group w-full text-left cursor-pointer"
+              class="flex flex-col bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 p-6 h-full group w-full text-left cursor-pointer"
             >
-              <div v-if="member.logo" class="aspect-square w-full mb-4 flex items-center justify-center bg-gray-50 rounded-lg overflow-hidden">
-                <img
-                  :src="getImageUrl(member.logo)"
-                  :alt="member.name"
-                  class="max-w-full max-h-full object-contain p-4 group-hover:scale-105 transition-transform duration-300"
-                  loading="lazy"
-                />
-              </div>
-              <h3 class="text-center font-semibold text-gray-900 group-hover:text-primary transition">
-                {{ member.name }}
-              </h3>
-              <p v-if="member.type" class="text-center text-sm text-gray-500 mt-1 capitalize">
-                {{ member.type.replace('_', ' ') }}
-              </p>
+              <MemberCard :member="member" zoom-logo />
             </button>
           </SwiperSlide>
         </Swiper>
@@ -55,20 +42,7 @@
           @click="openModal(member)"
           class="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 p-6 group text-left cursor-pointer w-full"
         >
-          <div v-if="member.logo" class="aspect-square w-full mb-4 flex items-center justify-center bg-gray-50 rounded-lg overflow-hidden">
-            <img
-              :src="getImageUrl(member.logo)"
-              :alt="member.name"
-              class="max-w-full max-h-full object-contain p-4"
-              loading="lazy"
-            />
-          </div>
-          <h3 class="text-center font-semibold text-gray-900 group-hover:text-primary transition">
-            {{ member.name }}
-          </h3>
-          <p v-if="member.type" class="text-center text-sm text-gray-500 mt-1 capitalize">
-            {{ member.type.replace('_', ' ') }}
-          </p>
+          <MemberCard :member="member" />
         </button>
       </div>
 
