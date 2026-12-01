@@ -480,25 +480,34 @@ const handleUpdate = () => {
   emit('update', { ...localData.value })
 }
 
+const { uploadImage } = useMediaUpload()
+
 const openImagePicker = (slideIndex: number) => {
   // Create a file input element
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = 'image/*'
 
-  input.onchange = (e: Event) => {
+  input.onchange = async (e: Event) => {
     const target = e.target as HTMLInputElement
     const file = target.files?.[0]
 
     if (file) {
-      // For now, we'll use a data URL. In production, you'd upload to server
-      const reader = new FileReader()
-      reader.onload = (event) => {
-        const imageUrl = event.target?.result as string
-        localData.value.slides[slideIndex].featuredImage = imageUrl
+      const targetWidget = props.widget
+      try {
+        const url = await uploadImage(file, 'hero')
+        if (props.widget !== targetWidget) {
+          // Another widget was selected meanwhile: set the image on the slider it was picked for
+          const slides = targetWidget.data.slides.map((slide: any, i: number) => i === slideIndex ? { ...slide, featuredImage: url } : slide)
+          targetWidget.data = { ...targetWidget.data, slides }
+          emit('update', {}) // marks the page as having unsaved changes
+          return
+        }
+        localData.value.slides[slideIndex].featuredImage = url
         handleUpdate()
+      } catch (err: any) {
+        alert(err.message)
       }
-      reader.readAsDataURL(file)
     }
   }
 
@@ -511,22 +520,30 @@ const openBackgroundImagePicker = (slideIndex: number) => {
   input.type = 'file'
   input.accept = 'image/*'
 
-  input.onchange = (e: Event) => {
+  input.onchange = async (e: Event) => {
     const target = e.target as HTMLInputElement
     const file = target.files?.[0]
 
     if (file) {
-      const reader = new FileReader()
-      reader.onload = (event) => {
-        const imageUrl = event.target?.result as string
-        localData.value.slides[slideIndex].backgroundImage = imageUrl
+      const targetWidget = props.widget
+      try {
+        const url = await uploadImage(file, 'hero')
+        if (props.widget !== targetWidget) {
+          // Another widget was selected meanwhile: set the image on the slider it was picked for
+          const slides = targetWidget.data.slides.map((slide: any, i: number) => i === slideIndex ? { ...slide, backgroundImage: url } : slide)
+          targetWidget.data = { ...targetWidget.data, slides }
+          emit('update', {}) // marks the page as having unsaved changes
+          return
+        }
+        localData.value.slides[slideIndex].backgroundImage = url
         // Set default overlay for better text readability
         if (!localData.value.slides[slideIndex].backgroundOverlay) {
           localData.value.slides[slideIndex].backgroundOverlay = 'gradient'
         }
         handleUpdate()
+      } catch (err: any) {
+        alert(err.message)
       }
-      reader.readAsDataURL(file)
     }
   }
 

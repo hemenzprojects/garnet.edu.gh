@@ -123,10 +123,16 @@
           <svg class="w-8 h-8 text-gray-400 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
           </svg>
-          <span class="text-sm font-medium text-gray-600 group-hover:text-blue-600">Add Images</span>
-          <span class="text-xs text-gray-500">Click to upload or paste URLs</span>
+          <span class="text-sm font-medium text-gray-600 group-hover:text-blue-600">
+            {{ uploadingCount ? `Uploading ${uploadingCount} image${uploadingCount === 1 ? '' : 's'}...` : 'Add Images' }}
+          </span>
+          <span class="text-xs text-gray-500">Select one or more images (up to {{ MAX_UPLOAD_MB }}MB each)</span>
         </div>
       </button>
+
+      <div v-if="uploadErrors.length" class="text-xs text-red-600 bg-red-50 border border-red-200 rounded p-2 space-y-1">
+        <p v-for="message in uploadErrors" :key="message">{{ message }}</p>
+      </div>
 
       <!-- URL Input Alternative -->
       <div class="relative">
@@ -195,6 +201,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { MAX_UPLOAD_MB } from '~/composables/useMediaUpload'
 
 const props = defineProps<{
   widget: any
@@ -220,30 +227,41 @@ const handleUpdate = () => {
   emit('update', { ...localData.value })
 }
 
+const { uploadImage } = useMediaUpload()
+const uploadingCount = ref(0)
+const uploadErrors = ref<string[]>([])
+
 const openImageUpload = () => {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = 'image/*'
   input.multiple = true
 
-  input.onchange = (e: Event) => {
-    const target = e.target as HTMLInputElement
-    const files = target.files
+  input.onchange = async (e: Event) => {
+    const files = Array.from((e.target as HTMLInputElement).files || [])
+    if (!files.length) return
 
-    if (files) {
-      Array.from(files).forEach(file => {
-        const reader = new FileReader()
-        reader.onload = (event) => {
-          const imageUrl = event.target?.result as string
-          localData.value.images.push({
-            url: imageUrl,
-            alt: '',
-            caption: ''
-          })
-          handleUpdate()
-        }
-        reader.readAsDataURL(file)
-      })
+    // The panel is reused when another widget is selected, so remember which one this is for
+    const targetWidget = props.widget
+
+    uploadErrors.value = []
+    uploadingCount.value += files.length
+
+    // Upload in parallel, then add the images in the order they were picked
+    const results = await Promise.allSettled(files.map(file => uploadImage(file, 'general')))
+    uploadingCount.value -= files.length
+
+    const added = results.flatMap(result => result.status === 'fulfilled' ? [{ url: result.value, alt: '', caption: '' }] : [])
+    uploadErrors.value = results.flatMap(result => result.status === 'rejected' ? [result.reason.message] : [])
+    if (!added.length) return
+
+    if (props.widget === targetWidget) {
+      localData.value.images.push(...added)
+      handleUpdate()
+    } else {
+      // Another widget was selected meanwhile: add the images to the gallery they were picked for
+      targetWidget.data = { ...targetWidget.data, images: [...(targetWidget.data.images || []), ...added] }
+      emit('update', {}) // marks the page as having unsaved changes
     }
   }
 

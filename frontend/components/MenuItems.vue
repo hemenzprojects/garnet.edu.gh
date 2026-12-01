@@ -73,25 +73,60 @@ const getLinkProps = (item: MenuItem) => {
 }
 
 const hasChildren = (item: MenuItem) => item.children && item.children.length > 0
+
+// Desktop dropdowns: which item's submenu is open. Closing waits briefly so
+// moving the pointer from the item down into its submenu doesn't close it.
+const openItemId = ref<number | null>(null)
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+
+const openSubmenu = (item: MenuItem) => {
+  clearTimeout(closeTimer)
+  openItemId.value = hasChildren(item) ? item.id : null
+}
+
+const scheduleClose = () => {
+  clearTimeout(closeTimer)
+  closeTimer = setTimeout(() => { openItemId.value = null }, 250)
+}
+
+// Items that aren't links (categories) also open their submenu on click or tap.
+// Opening only (no toggle): hover and focus have usually opened it a moment
+// before the click arrives, and toggling would close it straight away.
+const openOnClick = (item: MenuItem) => {
+  if (!hasChildren(item) || (item.type !== 'category' && item.url)) return
+  openSubmenu(item)
+}
+
+const onFocusOut = (event: FocusEvent) => {
+  const li = event.currentTarget as HTMLElement
+  if (!li.contains(event.relatedTarget as Node)) scheduleClose()
+}
+
+// Close any open submenu after navigating
+watch(() => route.fullPath, () => { openItemId.value = null })
+onBeforeUnmount(() => clearTimeout(closeTimer))
 </script>
 
 <template>
   <!-- Desktop Mode: Horizontal with hover dropdowns -->
   <template v-if="mode === 'desktop'">
-    <ul :class="depth === 0 ? 'flex items-center space-x-1' : 'absolute left-0 top-full mt-2 min-w-[200px] bg-white shadow-lg rounded-md py-2 hidden group-hover:block z-50'">
+    <ul :class="depth === 0 ? 'flex items-center space-x-1' : 'min-w-[220px] bg-white shadow-lg ring-1 ring-black/5 rounded-md py-2'">
       <li
         v-for="item in items"
         :key="item.id"
-        :class="[
-          'relative group',
-          depth === 0 ? '' : 'w-full'
-        ]"
+        :class="['relative', depth === 0 ? '' : 'w-full']"
+        @mouseenter="openSubmenu(item)"
+        @mouseleave="scheduleClose"
+        @focusin="openSubmenu(item)"
+        @focusout="onFocusOut"
+        @keydown.esc="openItemId = null"
       >
         <component
           :is="getLinkComponent(item)"
           v-bind="getLinkProps(item)"
+          :tabindex="hasChildren(item) && getLinkComponent(item) === 'div' ? 0 : undefined"
           :class="[
-            'flex items-center gap-2 px-4 py-2 transition-colors',
+            'flex items-center gap-2 px-4 py-2 transition-colors whitespace-nowrap',
             depth === 0
               ? (variant === 'dark'
                 ? 'text-white font-medium rounded-md hover:bg-white/10'
@@ -100,20 +135,23 @@ const hasChildren = (item: MenuItem) => item.children && item.children.length > 
             isActive(item) ? 'text-primary-600 font-semibold' : '',
             hasActiveDescendant(item) && !isActive(item) ? 'text-primary-500' : '',
             item.type === 'category'
-              ? (depth === 0 && variant === 'dark' ? 'font-semibold cursor-default' : 'font-semibold text-gray-900 cursor-default')
-              : 'cursor-pointer',
+              ? (depth === 0 && variant === 'dark' ? 'font-semibold' : 'font-semibold text-gray-900')
+              : '',
+            'cursor-pointer',
             item.css_class || ''
           ]"
           :aria-current="isActive(item) ? 'page' : undefined"
           :aria-haspopup="hasChildren(item) ? 'true' : undefined"
-          :aria-expanded="hasChildren(item) ? 'false' : undefined"
+          :aria-expanded="hasChildren(item) ? String(openItemId === item.id) : undefined"
+          @click="openOnClick(item)"
+          @keydown.enter="openOnClick(item)"
         >
           <span v-if="item.icon" :class="item.icon" class="w-5 h-5" />
           <span>{{ item.label }}</span>
           <svg
             v-if="hasChildren(item)"
-            class="w-4 h-4 ml-auto"
-            :class="depth === 0 ? '' : 'rotate-[-90deg]'"
+            class="w-4 h-4 ml-auto transition-transform"
+            :class="depth === 0 ? (openItemId === item.id ? 'rotate-180' : '') : 'rotate-[-90deg]'"
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -122,14 +160,20 @@ const hasChildren = (item: MenuItem) => item.children && item.children.length > 
           </svg>
         </component>
 
-        <!-- Nested dropdown -->
-        <MenuItems
+        <!-- Nested dropdown. The padding (not margin) bridges the gap to the
+             submenu, so the pointer never leaves the item on the way down. -->
+        <div
           v-if="hasChildren(item)"
-          :items="item.children!"
-          mode="desktop"
-          :current-path="activePath"
-          :depth="depth + 1"
-        />
+          v-show="openItemId === item.id"
+          :class="['absolute z-50', depth === 0 ? 'left-0 top-full pt-2' : 'left-full top-0 -mt-2 pl-1']"
+        >
+          <MenuItems
+            :items="item.children!"
+            mode="desktop"
+            :current-path="activePath"
+            :depth="depth + 1"
+          />
+        </div>
       </li>
     </ul>
   </template>

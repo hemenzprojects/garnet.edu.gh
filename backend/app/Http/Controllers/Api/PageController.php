@@ -187,7 +187,7 @@ class PageController extends Controller
         return Member::where('is_active', true)
             ->orderBy('name')
             ->limit($limit)
-            ->select('id', 'name', 'slug', 'type', 'description', 'logo', 'website')
+            ->select('id', 'name', 'slug', 'type', 'description', 'logo', 'website', 'email', 'phone', 'location')
             ->get()
             ->toArray();
     }

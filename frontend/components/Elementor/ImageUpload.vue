@@ -96,48 +96,21 @@ const currentImageUrl = computed(() => {
   return fullUrl
 })
 
+const { uploadImage } = useMediaUpload()
+
 const handleFileSelect = async (event: Event) => {
   const target = event.target as HTMLInputElement
   const file = target.files?.[0]
 
   if (!file) return
 
-  // Validate file type
-  if (!file.type.startsWith('image/')) {
-    error.value = 'Please select an image file'
-    return
-  }
-
-  // Validate file size (5MB)
-  if (file.size > 5 * 1024 * 1024) {
-    error.value = 'Image must be less than 5MB'
-    return
-  }
-
   error.value = ''
   uploading.value = true
 
   try {
-    const formData = new FormData()
-    formData.append('image', file)
-    formData.append('type', props.type || 'general')
-
-    const config = useRuntimeConfig()
-    const apiBase = process.server ? config.apiBaseSSR : config.public.apiBase
-
-    const response = await $fetch<{ success: boolean; url: string; path: string }>(`${apiBase}/media/upload`, {
-      method: 'POST',
-      body: formData
-    })
-
-    if (response.success) {
-      console.log('Upload successful:', response)
-      console.log('Image URL:', response.url)
-      emit('update:modelValue', response.url)
-    }
+    emit('update:modelValue', await uploadImage(file, props.type || 'general'))
   } catch (err: any) {
-    error.value = err.data?.message || 'Failed to upload image'
-    console.error('Upload error:', err)
+    error.value = err.message
   } finally {
     uploading.value = false
     // Reset file input
